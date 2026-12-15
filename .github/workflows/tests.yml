@@ -76,18 +76,19 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - name: Validate & Normalize Composer
-        run: |
-          composer validate --strict
-          composer normalize --dry-run
+      - name: Validate Composer
+        run: composer validate --strict
 
       - name: Configure VCS Repositories & Install Dependencies
         run: |
           composer config repositories.laravel-links vcs https://github.com/Linkxtr/laravel-links
           composer update --prefer-dist --no-progress --prefer-stable --no-interaction
+          git checkout -- composer.json
+          rm -f composer.lock
 
-      - name: Run Lint, Refactor, PHPStan & Type Coverage
+      - name: Run Normalize, Lint, Refactor, PHPStan & Type Coverage
         run: |
+          composer normalize --dry-run
           composer test:lint
           composer test:refactor
           composer test:types
