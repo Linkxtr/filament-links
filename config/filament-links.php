@@ -4,53 +4,54 @@ declare(strict_types=1);
 
 return [
     /*
-     * The URL prefix used for resolving short link redirections.
-     * Example: https://domain.com/s/{slug}
-     */
-    'prefix' => env('FILAMENT_LINKS_PREFIX', 's'),
-
-    /*
-     * Optional dedicated domain or subdomain for short links.
-     * When null, short links are bound to the default application domain.
-     */
-    'domain' => env('FILAMENT_LINKS_DOMAIN', null),
-
-    /*
-     * Default HTTP redirect status code when none is explicitly specified on the Link.
-     * Supported: 301 (Moved Permanently), 302 (Found / Temporary), 307 (Temporary Redirect).
-     */
-    'default_redirect_type' => 302,
-
-    /*
-     * Cache configuration for zero-latency (< 5ms) short link resolution.
-     */
-    'cache' => [
-        'enabled' => env('FILAMENT_LINKS_CACHE_ENABLED', true),
-        'ttl' => 86400, // 24 hours in seconds
-        'tag' => 'filament-links',
+    |--------------------------------------------------------------------------
+    | Navigation Settings
+    |--------------------------------------------------------------------------
+    |
+    | Default navigation group and base sort order for Filament Links resources.
+    | Can be overridden fluently per panel via FilamentLinksPlugin::make()->navigationGroup(...).
+    |
+    */
+    'navigation' => [
+        'group' => env('FILAMENT_LINKS_NAVIGATION_GROUP', 'Links'),
+        'sort' => 10,
     ],
 
     /*
-     * Queue configuration for asynchronous link click analytics processing.
-     */
-    'queue' => [
-        'connection' => env('FILAMENT_LINKS_QUEUE_CONNECTION', null),
-        'queue' => env('FILAMENT_LINKS_QUEUE', null),
+    |--------------------------------------------------------------------------
+    | Slug Generation
+    |--------------------------------------------------------------------------
+    |
+    | Default character length when generating random slugs in LinkResource.
+    |
+    */
+    'slug_length' => (int) env('FILAMENT_LINKS_SLUG_LENGTH', 6),
+
+    /*
+    |--------------------------------------------------------------------------
+    | QR Code Builder Defaults
+    |--------------------------------------------------------------------------
+    |
+    | Preview and export defaults used by LinkResource's QrCodeColumn and
+    | BuildQrCodeAction modal.
+    |
+    */
+    'qr' => [
+        'preview_size' => (int) env('FILAMENT_LINKS_QR_PREVIEW_SIZE', 240),
+        'download_size' => (int) env('FILAMENT_LINKS_QR_DOWNLOAD_SIZE', 1024),
+        'margin' => (int) env('FILAMENT_LINKS_QR_MARGIN', 2),
     ],
 
     /*
-     * Geo and user-agent detection drivers for privacy-first click analytics.
-     */
-    'detection' => [
-        'geo_driver' => 'cloudflare',
-        'device_driver' => 'lightweight',
-    ],
-
-    /*
-     * Database table names configuration.
-     */
-    'table_names' => [
-        'links' => 'links',
-        'link_clicks' => 'link_clicks',
+    |--------------------------------------------------------------------------
+    | Analytics Widgets
+    |--------------------------------------------------------------------------
+    |
+    | Default time windows and limits for the Filament Links dashboard widgets.
+    |
+    */
+    'analytics' => [
+        'trend_days' => (int) env('FILAMENT_LINKS_ANALYTICS_TREND_DAYS', 30),
+        'top_links_limit' => (int) env('FILAMENT_LINKS_TOP_LINKS_LIMIT', 10),
     ],
 ];

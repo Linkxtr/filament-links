@@ -7,13 +7,22 @@ namespace Linkxtr\FilamentLinks\Tests;
 use BladeUI\Heroicons\BladeHeroiconsServiceProvider;
 use BladeUI\Icons\BladeIconsServiceProvider;
 use Filament\Actions\ActionsServiceProvider;
+use Filament\Facades\Filament;
 use Filament\FilamentServiceProvider;
+use Filament\Forms\FormsServiceProvider;
 use Filament\Infolists\InfolistsServiceProvider;
+use Filament\Notifications\NotificationsServiceProvider;
+use Filament\Schemas\SchemasServiceProvider;
 use Filament\Support\SupportServiceProvider;
 use Filament\Tables\TablesServiceProvider;
+use Filament\Widgets\WidgetsServiceProvider;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Linkxtr\FilamentLinks\FilamentLinksServiceProvider;
-use Linkxtr\FilamentQr\FilamentQrServiceProvider;
+use Linkxtr\FilamentLinks\Tests\Fixtures\AdminPanelProvider;
+use Linkxtr\FilamentQrCode\FilamentQrCodeServiceProvider;
+use Linkxtr\Links\LinksServiceProvider;
 use Linkxtr\QrCode\QrCodeServiceProvider;
 use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -24,12 +33,12 @@ class TestCase extends Orchestra
     {
         parent::setUp();
 
-        $this->runMigrations();
+        $this->setUpDatabase();
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
     }
 
     /**
-     * @param \Illuminate\Foundation\Application $app
-     * @return array<int, class-string>
+     * @return list<class-string>
      */
     protected function getPackageProviders($app): array
     {
@@ -38,19 +47,22 @@ class TestCase extends Orchestra
             BladeHeroiconsServiceProvider::class,
             LivewireServiceProvider::class,
             SupportServiceProvider::class,
+            NotificationsServiceProvider::class,
             TablesServiceProvider::class,
             InfolistsServiceProvider::class,
+            FormsServiceProvider::class,
+            SchemasServiceProvider::class,
             ActionsServiceProvider::class,
+            WidgetsServiceProvider::class,
             QrCodeServiceProvider::class,
-            FilamentQrServiceProvider::class,
+            FilamentQrCodeServiceProvider::class,
+            LinksServiceProvider::class,
             FilamentServiceProvider::class,
             FilamentLinksServiceProvider::class,
+            AdminPanelProvider::class,
         ];
     }
 
-    /**
-     * @param \Illuminate\Foundation\Application $app
-     */
     protected function getEnvironmentSetUp($app): void
     {
         config()->set('database.default', 'testing');
@@ -59,15 +71,28 @@ class TestCase extends Orchestra
             'database' => ':memory:',
             'prefix' => '',
         ]);
-
         config()->set('app.key', 'base64:Hupx3yAyWxxx/z9eQV+IUQJxUibu/LYqSQDYv6ujnfY=');
-        config()->set('filament-links.prefix', 's');
     }
 
-    protected function runMigrations(): void
+    private function setUpDatabase(): void
     {
+        Schema::create('users', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->string('password')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tenants', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('slug')->unique();
+            $table->timestamps();
+        });
+
         /** @var Migration $migration */
-        $migration = require __DIR__ . '/../database/migrations/create_filament_links_tables.php.stub';
+        $migration = require __DIR__.'/../vendor/linkxtr/laravel-links/database/migrations/create_laravel_links_tables.php.stub';
         $migration->up();
     }
 }

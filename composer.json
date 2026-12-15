@@ -1,6 +1,6 @@
 {
   "name": "linkxtr/filament-links",
-  "description": "Filament Short Links & QR Analytics Manager",
+  "description": "Filament v5 plugin for short links, QR codes, retargeting pixels & funnel analytics",
   "license": "MIT",
   "type": "library",
   "keywords": [
@@ -11,6 +11,7 @@
     "short-links",
     "url-shortener",
     "qrcode",
+    "retargeting",
     "analytics"
   ],
   "authors": [
@@ -18,57 +19,47 @@
       "name": "Khaled Sadek",
       "email": "khaledsadek286@gmail.com",
       "homepage": "https://github.com/khaled-sadek"
-    },
-    {
-      "name": "Omar Fathy",
-      "email": "omar@apricotcake.com",
-      "role": "Lead Architect"
     }
   ],
   "homepage": "https://github.com/Linkxtr/filament-links",
-  "repositories": [
-    {
-      "type": "path",
-      "url": "../filament-qr",
-      "options": {
-        "symlink": true,
-        "versions": {
-          "linkxtr/filament-qr": "1.0.0"
-        }
-      }
-    }
-  ],
   "require": {
-    "php": "^8.2 || ^8.3 || ^8.4 || ^8.5",
-    "filament/filament": "^3.0 || ^4.0 || ^5.0",
-    "illuminate/contracts": "^11.0 || ^12.0 || ^13.0",
-    "illuminate/support": "^11.0 || ^12.0 || ^13.0",
-    "linkxtr/filament-qr": "^1.0 || ^2.0",
-    "linkxtr/laravel-qrcode": "^3.0"
+    "php": "^8.4",
+    "filament/filament": "^5.0",
+    "linkxtr/filament-qrcode": "^1.0",
+    "linkxtr/laravel-links": "^1.0"
   },
   "require-dev": {
     "ergebnis/composer-normalize": "^2.54",
-    "laravel/pint": "^1.18",
-    "orchestra/testbench": "^9.0 || ^10.0 || ^11.0",
-    "pestphp/pest": "^3.0 || ^5.0",
-    "pestphp/pest-plugin-laravel": "^3.0 || ^5.0",
-    "pestphp/pest-plugin-type-coverage": "^3.0 || ^5.0",
+    "larastan/larastan": "^3.0",
+    "laravel/pint": "^1.0",
+    "orchestra/testbench": "^11.0",
+    "pestphp/pest": "^5.0",
+    "pestphp/pest-plugin-laravel": "^5.0",
+    "pestphp/pest-plugin-livewire": "^5.0",
+    "pestphp/pest-plugin-type-coverage": "^5.0",
     "phpstan/phpstan": "^2.0",
-    "phpstan/phpstan-deprecation-rules": "^2.0",
-    "rector/rector": "^2.0"
+    "rector/rector": "^2.0",
+    "shipfastlabs/pun": "^0.4.11"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
   "autoload": {
     "psr-4": {
-      "Linkxtr\\FilamentLinks\\": "src/",
-      "Linkxtr\\FilamentLinks\\Database\\Factories\\": "database/factories/"
+      "Linkxtr\\FilamentLinks\\": "src/"
     }
   },
   "autoload-dev": {
     "psr-4": {
       "Linkxtr\\FilamentLinks\\Tests\\": "tests/"
     }
+  },
+  "config": {
+    "allow-plugins": {
+      "ergebnis/composer-normalize": true,
+      "pestphp/pest-plugin": true,
+      "phpstan/extension-installer": true
+    },
+    "sort-packages": true
   },
   "extra": {
     "laravel": {
@@ -79,26 +70,22 @@
   },
   "scripts": {
     "lint": "pint --parallel",
+    "mutate": [
+      "Composer\\Config::disableProcessTimeout",
+      "pest --parallel --mutate --min=100"
+    ],
     "refactor": "rector",
-    "test:lint": "pint --parallel --test",
-    "test:refactor": "rector --dry-run",
-    "test:types": "phpstan analyse --ansi",
-    "test:type-coverage": "pest --type-coverage --min=100",
-    "test:unit": "pest --parallel --coverage --min=100",
-    "test:mutate": "pest --mutate --min=100",
     "test": [
       "@test:refactor",
       "@test:lint",
       "@test:types",
       "@test:type-coverage",
       "@test:unit"
-    ]
-  },
-  "config": {
-    "sort-packages": true,
-    "allow-plugins": {
-      "pestphp/pest-plugin": true,
-      "ergebnis/composer-normalize": true
-    }
+    ],
+    "test:lint": "pint --parallel --test",
+    "test:refactor": "rector --dry-run",
+    "test:type-coverage": "pest --type-coverage --compact --min=100 --memory-limit=512M",
+    "test:types": "phpstan analyse --ansi --memory-limit=512M",
+    "test:unit": "pest --parallel --colors=always --coverage --min=100 --coverage-clover build/logs/clover.xml"
   }
 }
