@@ -23,11 +23,15 @@ final class FilamentLinksPlugin implements Plugin
 
     private ?string $navigationGroup = null;
 
+    private ?string $tenantKeyAttribute = null;
+
+    /** Instantiate the plugin from the service container. */
     public static function make(): static
     {
         return app(self::class);
     }
 
+    /** Retrieve the active plugin instance from the current Filament panel. */
     public static function get(): static
     {
         /** @var static $plugin */
@@ -36,9 +40,10 @@ final class FilamentLinksPlugin implements Plugin
         return $plugin;
     }
 
-    public static function find(): ?static
+    /** Find the plugin instance on the given or current/default panel. */
+    public static function find(?Panel $panel = null): ?static
     {
-        $panel = Filament::getCurrentOrDefaultPanel();
+        $panel ??= Filament::getCurrentOrDefaultPanel();
         $pluginId = app(self::class)->getId();
 
         if (! $panel instanceof Panel || ! $panel->hasPlugin($pluginId)) {
@@ -128,21 +133,24 @@ final class FilamentLinksPlugin implements Plugin
         return $this->features['tenant_aware'] ?? true;
     }
 
+    /** Set the tenant model attribute used as the stored tenant key. */
+    public function tenantKeyAttribute(?string $attribute = null): static
+    {
+        $this->tenantKeyAttribute = $attribute;
+
+        return $this;
+    }
+
+    /** Get the configured tenant model attribute used as the stored tenant key. */
+    public function getTenantKeyAttribute(): ?string
+    {
+        return $this->tenantKeyAttribute;
+    }
+
+    /** Register enabled plugin resources and analytics widgets on the panel. */
     public function register(Panel $panel): void
     {
-        $resources = [];
-
-        if ($this->hasLinks()) {
-            $resources[] = LinkResource::class;
-        }
-
-        if ($this->hasCampaigns()) {
-            $resources[] = CampaignResource::class;
-        }
-
-        if ($this->hasPixels()) {
-            $resources[] = PixelResource::class;
-        }
+        $resources = $this->enabledResources();
 
         if ($resources !== []) {
             $panel->resources($resources);
@@ -159,5 +167,31 @@ final class FilamentLinksPlugin implements Plugin
         }
     }
 
-    public function boot(Panel $panel): void {}
+    /** Boot panel-scoped tenancy hooks for enabled resources when tenant-aware. */
+    public function boot(Panel $panel): void
+    {
+        if (! $this->isTenantAware()) {
+            return;
+        }
+
+        foreach ($this->enabledResources() as $resource) {
+            $resource::observeTenancyModelCreation($panel);
+
+            if ($panel->hasTenancy()) {
+                $resource::registerTenancyModelGlobalScope($panel);
+            }
+        }
+    }
+
+    /**
+     * @return list<class-string<LinkResource|CampaignResource|PixelResource>>
+     */
+    private function enabledResources(): array
+    {
+        return array_values(array_filter([
+            $this->hasLinks() ? LinkResource::class : null,
+            $this->hasCampaigns() ? CampaignResource::class : null,
+            $this->hasPixels() ? PixelResource::class : null,
+        ]));
+    }
 }

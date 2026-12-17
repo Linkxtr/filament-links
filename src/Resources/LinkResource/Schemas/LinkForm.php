@@ -11,12 +11,16 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Linkxtr\FilamentLinks\Config\PluginConfig;
+use Linkxtr\FilamentLinks\Tenancy\PanelTenantResolver;
 use Linkxtr\Links\Enums\LinkStatus;
 use Linkxtr\Links\Enums\RedirectType;
 use Linkxtr\Links\Models\Link;
+use Linkxtr\Links\Models\LinkCampaign;
+use Linkxtr\Links\Models\LinkPixel;
 
 final class LinkForm
 {
@@ -59,7 +63,14 @@ final class LinkForm
                     ->maxLength(255),
                 Select::make('campaign_id')
                     ->label('Campaign')
-                    ->relationship('campaign', 'name')
+                    ->relationship(
+                        'campaign',
+                        'name',
+                        modifyQueryUsing: static fn (Builder $query): Builder => LinkCampaign::applyTenantFilter(
+                            $query,
+                            PanelTenantResolver::resolveTenantId(),
+                        ),
+                    )
                     ->searchable()
                     ->preload(),
                 Select::make('status')
@@ -73,7 +84,14 @@ final class LinkForm
                     ->required(),
                 Select::make('pixels')
                     ->label('Retargeting Pixels')
-                    ->relationship('pixels', 'name')
+                    ->relationship(
+                        'pixels',
+                        'name',
+                        modifyQueryUsing: static fn (Builder $query): Builder => LinkPixel::applyTenantFilter(
+                            $query,
+                            PanelTenantResolver::resolveTenantId(),
+                        ),
+                    )
                     ->multiple()
                     ->searchable()
                     ->preload(),

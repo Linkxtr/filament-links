@@ -30,7 +30,8 @@ it('implements filament plugin contract with fluent toggles and defaults', funct
         ->and($plugin->hasPixels())->toBeTrue()
         ->and($plugin->hasAnalytics())->toBeTrue()
         ->and($plugin->getNavigationGroup())->toBeNull()
-        ->and($plugin->isTenantAware())->toBeTrue();
+        ->and($plugin->isTenantAware())->toBeTrue()
+        ->and($plugin->getTenantKeyAttribute())->toBeNull();
 
     expect(FilamentLinksPlugin::get())->toBeInstanceOf(FilamentLinksPlugin::class)
         ->and(FilamentLinksPlugin::find())->toBeInstanceOf(FilamentLinksPlugin::class);
@@ -41,7 +42,8 @@ it('implements filament plugin contract with fluent toggles and defaults', funct
         ->pixels(false)
         ->analytics(false)
         ->navigationGroup('Marketing')
-        ->tenantAware(false);
+        ->tenantAware(false)
+        ->tenantKeyAttribute('uuid');
 
     expect($fluent)->toBe($plugin)
         ->and($plugin->hasLinks())->toBeFalse()
@@ -49,7 +51,8 @@ it('implements filament plugin contract with fluent toggles and defaults', funct
         ->and($plugin->hasPixels())->toBeFalse()
         ->and($plugin->hasAnalytics())->toBeFalse()
         ->and($plugin->getNavigationGroup())->toBe('Marketing')
-        ->and($plugin->isTenantAware())->toBeFalse();
+        ->and($plugin->isTenantAware())->toBeFalse()
+        ->and($plugin->getTenantKeyAttribute())->toBe('uuid');
 
     $plugin
         ->links()
@@ -57,14 +60,16 @@ it('implements filament plugin contract with fluent toggles and defaults', funct
         ->pixels()
         ->analytics()
         ->navigationGroup()
-        ->tenantAware();
+        ->tenantAware()
+        ->tenantKeyAttribute();
 
     expect($plugin->hasLinks())->toBeTrue()
         ->and($plugin->hasCampaigns())->toBeTrue()
         ->and($plugin->hasPixels())->toBeTrue()
         ->and($plugin->hasAnalytics())->toBeTrue()
         ->and($plugin->getNavigationGroup())->toBeNull()
-        ->and($plugin->isTenantAware())->toBeTrue();
+        ->and($plugin->isTenantAware())->toBeTrue()
+        ->and($plugin->getTenantKeyAttribute())->toBeNull();
 });
 
 it('registers enabled resources and analytics widgets on panel', function (): void {
@@ -101,6 +106,21 @@ it('registers enabled resources and analytics widgets on panel', function (): vo
 
     expect($minimalPanel->getResources())->toBe([])
         ->and($minimalPanel->getWidgets())->toBe([]);
+
+    $partialPanel = Panel::make()
+        ->id('partial-panel')
+        ->path('partial-panel')
+        ->plugin(
+            FilamentLinksPlugin::make()
+                ->links(false)
+                ->campaigns(true)
+                ->pixels(true),
+        );
+
+    expect($partialPanel->getResources())->toBe([
+        CampaignResource::class,
+        PixelResource::class,
+    ]);
 });
 
 it('returns null from find() when plugin is not registered or panel is null', function (): void {

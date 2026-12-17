@@ -9,12 +9,14 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Linkxtr\FilamentLinks\FilamentLinksPlugin;
+use Stringable;
 
 final class PanelTenantResolver
 {
-    public static function isTenantAware(): bool
+    /** Determine whether the current or specified panel enforces tenant isolation. */
+    public static function isTenantAware(?Panel $panel = null): bool
     {
-        return FilamentLinksPlugin::find()?->isTenantAware() ?? true;
+        return FilamentLinksPlugin::find($panel)?->isTenantAware() ?? true;
     }
 
     public static function resolveTenantId(): ?string
@@ -31,6 +33,14 @@ final class PanelTenantResolver
         $column = config('laravel-links.tenancy.column');
 
         return is_string($column) && $column !== '' ? $column : 'tenant_id';
+    }
+
+    /** Resolve the custom tenant model attribute configured for tenant ID extraction. */
+    public static function configuredTenantKeyAttribute(?Panel $panel = null): ?string
+    {
+        $attribute = FilamentLinksPlugin::find($panel)?->getTenantKeyAttribute();
+
+        return is_string($attribute) && $attribute !== '' ? $attribute : null;
     }
 
     /**
@@ -51,11 +61,13 @@ final class PanelTenantResolver
     }
 
     /**
+     * Attach a creating listener that stamps the active panel tenant key on new records.
+     *
      * @param  class-string<Model>  $modelClass
      */
     public static function observeCreation(Panel $panel, string $modelClass): void
     {
-        if (! self::isTenantAware()) {
+        if (! self::isTenantAware($panel)) {
             return;
         }
 
@@ -64,7 +76,7 @@ final class PanelTenantResolver
                 return;
             }
 
-            $tenantId = self::extractTenantKey(Filament::getTenant());
+            $tenantId = self::extractTenantKey(Filament::getTenant(), $panel);
 
             if ($tenantId === null) {
                 return;
@@ -79,14 +91,19 @@ final class PanelTenantResolver
         });
     }
 
-    public static function extractTenantKey(?Model $tenant): ?string
+    /** Extract a non-empty string tenant identifier from the given tenant model. */
+    public static function extractTenantKey(?Model $tenant, ?Panel $panel = null): ?string
     {
         if (! $tenant instanceof Model) {
             return null;
         }
 
-        $key = $tenant->getKey();
-        if (! is_scalar($key)) {
+        $attribute = self::configuredTenantKeyAttribute($panel);
+        $key = $attribute !== null
+            ? $tenant->getAttribute($attribute)
+            : $tenant->getKey();
+
+        if (! is_scalar($key) && ! $key instanceof Stringable) {
             return null;
         }
 

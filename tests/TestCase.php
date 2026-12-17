@@ -86,6 +86,7 @@ class TestCase extends Orchestra
 
         Schema::create('tenants', function (Blueprint $table): void {
             $table->id();
+            $table->string('uuid', 64)->nullable()->unique();
             $table->string('name');
             $table->string('slug')->unique();
             $table->timestamps();

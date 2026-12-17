@@ -33,9 +33,9 @@
   - **Form:** Destination URL, auto-generated or custom slug (with one-click regenerate action), campaign selector, status (`Active`, `Paused`, `Archived`), HTTP redirect type (`301`, `302`, `307`, `308`), 5-field **UTM Builder**, multi-select **Retargeting Pixels**, `expires_at`, `max_clicks`, and non-overwriting **Password Protection**.
   - **Table:** Inline `?src=qr` previewable & downloadable **`QrCodeColumn`**, copyable short URL, destination URL with tooltip, campaign badge, status badge, `clicks_count`, expiry, click limits (`used/max` or `Unlimited`), status/campaign filters, and row actions (`BuildQrCodeAction`, Copy, Pause/Activate toggle, Edit, Delete).
 - **`CampaignResource`** (`Linkxtr\Links\Models\LinkCampaign`):
-  - Manage marketing campaigns with default `utm_source`, `utm_medium`, `utm_campaign`, `starts_at` / `ends_at` schedule windows, and linked links counts.
+  - Manage marketing campaigns with tenant-scoped slug uniqueness, default `utm_source`, `utm_medium`, `utm_campaign`, `starts_at` / `ends_at` schedule windows, and linked links counts.
 - **`PixelResource`** (`Linkxtr\Links\Models\LinkPixel`):
-  - Manage `Meta`, `TikTok`, `Ga4`, `Snapchat`, and `Custom` retargeting pixels. The `custom_script` field is automatically hidden unless `config('laravel-links.pixels.allow_custom_scripts')` is explicitly `true`.
+  - Manage `Meta`, `TikTok`, `Ga4`, `Snapchat`, and `Custom` retargeting pixels. Both the `Custom` provider option and the `custom_script` field are automatically hidden unless `config('laravel-links.pixels.allow_custom_scripts')` is explicitly `true`.
 
 ### Marketing Analytics Widgets (`src/Widgets/`)
 
@@ -106,6 +106,7 @@ final class AdminPanelProvider extends PanelProvider
 | `->analytics(bool $condition = true)` | `true` | Register all 5 analytics dashboard widgets |
 | `->navigationGroup(?string $group = null)` | `null` | Override navigation group (falls back to `config('filament-links.navigation.group')`) |
 | `->tenantAware(bool $condition = true)` | `true` | Scope all resources & widgets to `Filament::getTenant()` when tenancy is active |
+| `->tenantKeyAttribute(?string $attribute = null)` | `null` | Use a custom tenant attribute (e.g. `'uuid'`) instead of `$tenant->getKey()` when scoping records |
 
 ---
 

@@ -54,7 +54,7 @@ final class PixelResource extends Resource
                         ->required()
                         ->maxLength(150),
                     Select::make('provider')
-                        ->options(self::providerOptions())
+                        ->options(static fn (): array => self::providerOptions())
                         ->default(PixelProvider::Meta->value)
                         ->required(),
                     TextInput::make('pixel_id')
@@ -68,7 +68,7 @@ final class PixelResource extends Resource
                         ->label('Custom Script')
                         ->rows(4)
                         ->columnSpanFull()
-                        ->visible(static fn (): bool => config('laravel-links.pixels.allow_custom_scripts') === true),
+                        ->visible(static fn (): bool => self::allowsCustomScripts()),
                 ]),
         ]);
     }
@@ -118,15 +118,27 @@ final class PixelResource extends Resource
     }
 
     /**
+     * Build allowed pixel provider dropdown options with XSS custom-script guard.
+     *
      * @return array<string, string>
      */
     private static function providerOptions(): array
     {
+        $allowCustomScripts = self::allowsCustomScripts();
         $options = [];
+
         foreach (PixelProvider::cases() as $provider) {
-            $options[$provider->value] = $provider->label();
+            if ($provider !== PixelProvider::Custom || $allowCustomScripts) {
+                $options[$provider->value] = $provider->label();
+            }
         }
 
         return $options;
+    }
+
+    /** Check whether custom HTML script pixels are explicitly enabled. */
+    private static function allowsCustomScripts(): bool
+    {
+        return config('laravel-links.pixels.allow_custom_scripts') === true;
     }
 }

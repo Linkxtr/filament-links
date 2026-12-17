@@ -90,7 +90,8 @@ it('validates form schema and gates custom_script visibility via config', functi
         ->assertSchemaComponentExists('name', 'form', fn (TextInput $field): bool => $field->isRequired() && $field->getMaxLength() === 150)
         ->assertSchemaComponentExists('provider', 'form', fn (Select $field): bool => $field->isRequired()
             && $field->getDefaultState() === PixelProvider::Meta->value
-            && count($field->getOptions()) === count(PixelProvider::cases()))
+            && count($field->getOptions()) === count(PixelProvider::cases()) - 1
+            && ! array_key_exists(PixelProvider::Custom->value, $field->getOptions()))
         ->assertSchemaComponentExists('pixel_id', 'form', fn (TextInput $field): bool => $field->getLabel() === 'Pixel / Measurement ID'
             && $field->isRequired()
             && $field->getMaxLength() === 120)
@@ -98,6 +99,21 @@ it('validates form schema and gates custom_script visibility via config', functi
         ->assertSchemaComponentExists('custom_script', 'form', fn (Textarea $field): bool => $field->getLabel() === 'Custom Script'
             && $field->getRows() === 4
             && $field->getColumnSpan('default') === 'full');
+
+    // Non-strict-true config values must also exclude Custom provider
+    config()->set('laravel-links.pixels.allow_custom_scripts', 'true');
+    livewire(CreatePixel::class)
+        ->assertSchemaComponentExists('provider', 'form', fn (Select $field): bool => ! array_key_exists(PixelProvider::Custom->value, $field->getOptions()))
+        ->fillForm([
+            'name' => 'Blocked Custom Pixel',
+            'provider' => PixelProvider::Custom->value,
+            'pixel_id' => 'blocked-1',
+            'is_active' => true,
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['provider']);
+
+    config()->set('laravel-links.pixels.allow_custom_scripts', false);
 
     $sections = array_values(array_filter(
         $create->instance()->form->getComponents(withHidden: true),
@@ -124,6 +140,8 @@ it('validates form schema and gates custom_script visibility via config', functi
 
     livewire(CreatePixel::class)
         ->assertFormFieldVisible('custom_script')
+        ->assertSchemaComponentExists('provider', 'form', fn (Select $field): bool => count($field->getOptions()) === count(PixelProvider::cases())
+            && array_key_exists(PixelProvider::Custom->value, $field->getOptions()))
         ->fillForm([
             'name' => 'Custom Webhook Pixel',
             'provider' => PixelProvider::Custom->value,

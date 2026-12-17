@@ -7,6 +7,7 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Model;
 use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Tenancy\PanelTenantResolver;
+use Linkxtr\FilamentLinks\Tests\Fixtures\Models\FakeTenant;
 use Linkxtr\FilamentLinks\Tests\Fixtures\Models\Tenant;
 use Linkxtr\FilamentLinks\Tests\Fixtures\Models\User;
 use Linkxtr\Links\Models\Link;
@@ -182,4 +183,91 @@ it('does not observe model creation when tenantAware is false', function (): voi
     ]);
 
     expect($link->tenant_id)->toBeNull();
+});
+
+it('extracts configured tenantKeyAttribute including Stringable values and falls back on empty attribute config', function (): void {
+    $user = User::query()->create(['name' => 'UUID Owner', 'email' => 'uuid-owner@example.com']);
+    $this->actingAs($user);
+
+    $workspace = FakeTenant::query()->create([
+        'uuid' => '11111111-1111-4111-8111-111111111111',
+        'name' => 'UUID Workspace',
+        'slug' => 'uuid-workspace',
+    ]);
+
+    $uuidPanel = Panel::make()
+        ->id('uuid-key-panel')
+        ->path('uuid-key-panel')
+        ->tenant(FakeTenant::class)
+        ->plugin(FilamentLinksPlugin::make()->tenantAware()->tenantKeyAttribute('uuid'));
+
+    Filament::registerPanel($uuidPanel);
+    Filament::setCurrentPanel($uuidPanel);
+    Filament::setTenant($workspace);
+
+    expect(PanelTenantResolver::configuredTenantKeyAttribute())->toBe('uuid')
+        ->and(PanelTenantResolver::extractTenantKey($workspace))->toBe('11111111-1111-4111-8111-111111111111')
+        ->and(PanelTenantResolver::resolveTenantId())->toBe('11111111-1111-4111-8111-111111111111');
+
+    $stringableModel = new class extends Model
+    {
+        public function getAttribute($key): mixed
+        {
+            if ($key === 'uuid') {
+                return new class implements Stringable
+                {
+                    public function __toString(): string
+                    {
+                        return '22222222-2222-4222-8222-222222222222';
+                    }
+                };
+            }
+
+            return null;
+        }
+    };
+
+    $emptyStringableModel = new class extends Model
+    {
+        public function getAttribute($key): mixed
+        {
+            if ($key === 'uuid') {
+                return new class implements Stringable
+                {
+                    public function __toString(): string
+                    {
+                        return '';
+                    }
+                };
+            }
+
+            return null;
+        }
+    };
+
+    $arrayUuidModel = new class extends Model
+    {
+        public function getAttribute($key): mixed
+        {
+            return $key === 'uuid' ? ['bad'] : null;
+        }
+    };
+
+    expect(PanelTenantResolver::extractTenantKey($stringableModel))->toBe('22222222-2222-4222-8222-222222222222')
+        ->and(PanelTenantResolver::extractTenantKey($emptyStringableModel))->toBeNull()
+        ->and(PanelTenantResolver::extractTenantKey($arrayUuidModel))->toBeNull();
+
+    $emptyAttrPanel = Panel::make()
+        ->id('empty-attr-panel')
+        ->path('empty-attr-panel')
+        ->tenant(FakeTenant::class)
+        ->plugin(FilamentLinksPlugin::make()->tenantAware()->tenantKeyAttribute(''));
+
+    Filament::registerPanel($emptyAttrPanel);
+    Filament::setCurrentPanel($emptyAttrPanel);
+    Filament::setTenant($workspace);
+
+    expect(PanelTenantResolver::configuredTenantKeyAttribute())->toBeNull()
+        ->and(PanelTenantResolver::extractTenantKey($workspace))->toBe((string) $workspace->getKey())
+        ->and(PanelTenantResolver::resolveTenantId())->toBe((string) $workspace->getKey());
 });

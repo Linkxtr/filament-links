@@ -14,13 +14,16 @@ use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Js;
 use Linkxtr\FilamentLinks\Actions\BuildQrCodeAction;
 use Linkxtr\FilamentLinks\Qr\LinkQrUrlBuilder;
+use Linkxtr\FilamentLinks\Tenancy\PanelTenantResolver;
 use Linkxtr\FilamentQrCode\Tables\Columns\QrCodeColumn;
 use Linkxtr\Links\Enums\LinkStatus;
 use Linkxtr\Links\Facades\Links;
 use Linkxtr\Links\Models\Link;
+use Linkxtr\Links\Models\LinkCampaign;
 
 final class LinksTable
 {
@@ -32,7 +35,14 @@ final class LinksTable
                 SelectFilter::make('status')
                     ->options(self::statusFilterOptions()),
                 SelectFilter::make('campaign')
-                    ->relationship('campaign', 'name'),
+                    ->relationship(
+                        'campaign',
+                        'name',
+                        modifyQueryUsing: static fn (Builder $query): Builder => LinkCampaign::applyTenantFilter(
+                            $query,
+                            PanelTenantResolver::resolveTenantId(),
+                        ),
+                    ),
             ])
             ->recordActions(self::recordActions())
             ->toolbarActions([

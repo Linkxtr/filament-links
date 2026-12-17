@@ -19,10 +19,12 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Validation\Rules\Unique;
 use Linkxtr\FilamentLinks\Resources\CampaignResource\Pages\CreateCampaign;
 use Linkxtr\FilamentLinks\Resources\CampaignResource\Pages\EditCampaign;
 use Linkxtr\FilamentLinks\Resources\CampaignResource\Pages\ListCampaigns;
 use Linkxtr\FilamentLinks\Resources\Concerns\ScopesToPluginTenant;
+use Linkxtr\FilamentLinks\Tenancy\PanelTenantResolver;
 use Linkxtr\Links\Models\LinkCampaign;
 
 /**
@@ -56,7 +58,19 @@ final class CampaignResource extends Resource
                         ->required()
                         ->maxLength(100)
                         ->alphaDash()
-                        ->unique(LinkCampaign::class, 'slug', ignoreRecord: true),
+                        ->unique(
+                            LinkCampaign::class,
+                            'slug',
+                            ignoreRecord: true,
+                            modifyRuleUsing: static function (Unique $rule): Unique {
+                                $column = PanelTenantResolver::configuredTenancyColumn();
+                                $tenantId = PanelTenantResolver::resolveTenantId();
+
+                                return $tenantId !== null
+                                    ? $rule->where($column, $tenantId)
+                                    : $rule->whereNull($column);
+                            },
+                        ),
                     Textarea::make('description')
                         ->rows(2)
                         ->columnSpanFull(),
