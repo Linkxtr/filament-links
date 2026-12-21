@@ -20,6 +20,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Validation\Rules\Unique;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Resources\CampaignResource\Pages\CreateCampaign;
 use Linkxtr\FilamentLinks\Resources\CampaignResource\Pages\EditCampaign;
 use Linkxtr\FilamentLinks\Resources\CampaignResource\Pages\ListCampaigns;
@@ -43,6 +44,18 @@ final class CampaignResource extends Resource
     public static function getNavigationSort(): int
     {
         return 20;
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation()
+            && (FilamentLinksPlugin::find()?->isCampaignsEnabled() ?? true);
+    }
+
+    public static function canAccess(): bool
+    {
+        return parent::canAccess()
+            && (FilamentLinksPlugin::find()?->isCampaignsEnabled() ?? true);
     }
 
     public static function form(Schema $schema): Schema

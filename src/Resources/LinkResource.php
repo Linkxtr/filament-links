@@ -8,6 +8,8 @@ use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Resources\Concerns\ScopesToPluginTenant;
 use Linkxtr\FilamentLinks\Resources\LinkResource\Pages\CreateLink;
 use Linkxtr\FilamentLinks\Resources\LinkResource\Pages\EditLink;
@@ -32,6 +34,21 @@ final class LinkResource extends Resource
     public static function getNavigationSort(): int
     {
         return 10;
+    }
+
+    /**
+     * @return Builder<Link>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        /** @var Builder<Link> $query */
+        $query = parent::getEloquentQuery();
+
+        if (FilamentLinksPlugin::find()?->isExcludeBioPageLinksEnabled() ?? false) {
+            $query->where('slug', 'not like', 'bp-%');
+        }
+
+        return $query;
     }
 
     public static function form(Schema $schema): Schema

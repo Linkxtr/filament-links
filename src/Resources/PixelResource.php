@@ -19,6 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Resources\Concerns\ScopesToPluginTenant;
 use Linkxtr\FilamentLinks\Resources\PixelResource\Pages\CreatePixel;
 use Linkxtr\FilamentLinks\Resources\PixelResource\Pages\EditPixel;
@@ -42,6 +43,18 @@ final class PixelResource extends Resource
     public static function getNavigationSort(): int
     {
         return 30;
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation()
+            && (FilamentLinksPlugin::find()?->isPixelsEnabled() ?? true);
+    }
+
+    public static function canAccess(): bool
+    {
+        return parent::canAccess()
+            && (FilamentLinksPlugin::find()?->isPixelsEnabled() ?? true);
     }
 
     public static function form(Schema $schema): Schema

@@ -10,6 +10,7 @@ use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
 use Linkxtr\FilamentLinks\Actions\BuildQrCodeAction;
 use Linkxtr\FilamentLinks\Config\PluginConfig;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Tenancy\PanelTenantResolver;
 use Linkxtr\Links\Facades\Links;
 use Linkxtr\Links\Models\Link;
@@ -31,6 +32,10 @@ final class LinkPerformanceTableWidget extends TableWidget
                 'clicks as qr_scans_count' => static fn (Builder $query): Builder => $query->where('is_qr_scan', true),
             ]);
 
+        if (FilamentLinksPlugin::find()?->isExcludeBioPageLinksEnabled() ?? false) {
+            $query->where('slug', 'not like', 'bp-%');
+        }
+
         $query->orderByDesc('clicks_count');
         $query->limit($limit);
 
@@ -45,7 +50,8 @@ final class LinkPerformanceTableWidget extends TableWidget
                 TextColumn::make('campaign.name')
                     ->label('Campaign')
                     ->badge()
-                    ->placeholder('Direct'),
+                    ->placeholder('Direct')
+                    ->visible(static fn (): bool => FilamentLinksPlugin::find()?->isCampaignsEnabled() ?? true),
                 TextColumn::make('clicks_count')
                     ->label('Total Clicks')
                     ->numeric(),
@@ -54,7 +60,8 @@ final class LinkPerformanceTableWidget extends TableWidget
                     ->numeric(),
             ])
             ->recordActions([
-                BuildQrCodeAction::make(),
+                BuildQrCodeAction::make()
+                    ->visible(static fn (): bool => FilamentLinksPlugin::find()?->isQrCodeEnabled() ?? true),
             ])
             ->paginated(false);
     }

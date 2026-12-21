@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Linkxtr\FilamentLinks;
 
+use Closure;
 use Filament\Contracts\Plugin;
 use Filament\Facades\Filament;
 use Filament\Panel;
@@ -20,6 +21,14 @@ final class FilamentLinksPlugin implements Plugin
 {
     /** @var array<string, bool> */
     private array $features = [];
+
+    private bool|Closure $campaigns = true;
+
+    private bool|Closure $pixels = true;
+
+    private bool|Closure $qrCode = true;
+
+    private bool|Closure $excludeBioPageLinks = false;
 
     private ?string $navigationGroup = null;
 
@@ -73,28 +82,72 @@ final class FilamentLinksPlugin implements Plugin
         return $this->features['links'] ?? true;
     }
 
-    public function campaigns(bool $condition = true): static
+    /** Enable or disable campaigns lazily at navigation/render time. */
+    public function campaigns(bool|Closure $condition = true): static
     {
-        $this->features['campaigns'] = $condition;
+        $this->campaigns = $condition;
 
         return $this;
     }
 
+    /** Alias for isCampaignsEnabled() retained for backward compatibility. */
     public function hasCampaigns(): bool
     {
-        return $this->features['campaigns'] ?? true;
+        return $this->isCampaignsEnabled();
     }
 
-    public function pixels(bool $condition = true): static
+    /** Evaluate whether campaigns are currently enabled. */
+    public function isCampaignsEnabled(): bool
     {
-        $this->features['pixels'] = $condition;
+        return $this->evaluateToggle($this->campaigns);
+    }
+
+    /** Enable or disable retargeting pixels lazily at navigation/render time. */
+    public function pixels(bool|Closure $condition = true): static
+    {
+        $this->pixels = $condition;
 
         return $this;
     }
 
+    /** Alias for isPixelsEnabled() retained for backward compatibility. */
     public function hasPixels(): bool
     {
-        return $this->features['pixels'] ?? true;
+        return $this->isPixelsEnabled();
+    }
+
+    /** Evaluate whether retargeting pixels are currently enabled. */
+    public function isPixelsEnabled(): bool
+    {
+        return $this->evaluateToggle($this->pixels);
+    }
+
+    /** Enable or disable QR code columns and actions lazily at render time. */
+    public function qrCode(bool|Closure $condition = true): static
+    {
+        $this->qrCode = $condition;
+
+        return $this;
+    }
+
+    /** Evaluate whether QR code columns and actions are currently enabled. */
+    public function isQrCodeEnabled(): bool
+    {
+        return $this->evaluateToggle($this->qrCode);
+    }
+
+    /** Exclude auto-generated bio-page short links (bp-*) lazily at query time. */
+    public function excludeBioPageLinks(bool|Closure $condition = false): static
+    {
+        $this->excludeBioPageLinks = $condition;
+
+        return $this;
+    }
+
+    /** Evaluate whether auto-generated bio-page short links are excluded. */
+    public function isExcludeBioPageLinksEnabled(): bool
+    {
+        return $this->evaluateToggle($this->excludeBioPageLinks);
     }
 
     public function analytics(bool $condition = true): static
@@ -184,14 +237,26 @@ final class FilamentLinksPlugin implements Plugin
     }
 
     /**
+     * Register resources unless statically disabled via bool false so lazy closures remain routable.
+     *
      * @return list<class-string<LinkResource|CampaignResource|PixelResource>>
      */
     private function enabledResources(): array
     {
         return array_values(array_filter([
             $this->hasLinks() ? LinkResource::class : null,
-            $this->hasCampaigns() ? CampaignResource::class : null,
-            $this->hasPixels() ? PixelResource::class : null,
+            $this->shouldRegisterFeature($this->campaigns) ? CampaignResource::class : null,
+            $this->shouldRegisterFeature($this->pixels) ? PixelResource::class : null,
         ]));
+    }
+
+    private function shouldRegisterFeature(bool|Closure $condition): bool
+    {
+        return $condition instanceof Closure || $condition;
+    }
+
+    private function evaluateToggle(bool|Closure $condition): bool
+    {
+        return $condition instanceof Closure ? (bool) $condition() : $condition;
     }
 }

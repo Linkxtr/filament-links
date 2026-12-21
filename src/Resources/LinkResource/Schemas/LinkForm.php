@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Linkxtr\FilamentLinks\Config\PluginConfig;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Tenancy\PanelTenantResolver;
 use Linkxtr\Links\Enums\LinkStatus;
 use Linkxtr\Links\Enums\RedirectType;
@@ -72,7 +73,8 @@ final class LinkForm
                         ),
                     )
                     ->searchable()
-                    ->preload(),
+                    ->preload()
+                    ->visible(static fn (): bool => FilamentLinksPlugin::find()?->isCampaignsEnabled() ?? true),
                 Select::make('status')
                     ->options(self::statusOptions())
                     ->default(LinkStatus::Active->value)
@@ -94,7 +96,8 @@ final class LinkForm
                     )
                     ->multiple()
                     ->searchable()
-                    ->preload(),
+                    ->preload()
+                    ->visible(static fn (): bool => FilamentLinksPlugin::find()?->isPixelsEnabled() ?? true),
             ]);
     }
 

@@ -3,13 +3,16 @@
 declare(strict_types=1);
 
 use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Panel;
 use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Resources\CampaignResource;
 use Linkxtr\FilamentLinks\Resources\CampaignResource\Pages\CreateCampaign;
 use Linkxtr\FilamentLinks\Resources\CampaignResource\Pages\EditCampaign;
@@ -155,4 +158,29 @@ it('validates form schema and creates, edits, and deletes campaigns through Fila
     livewire(ListCampaigns::class)
         ->callAction(TestAction::make('delete')->table($second));
     expect(LinkCampaign::query()->find($second->id))->toBeNull();
+});
+
+it('gates navigation and access lazily using campaigns plugin closure', function (): void {
+    $enabled = false;
+
+    $panel = Panel::make()
+        ->id('lazy-campaigns-gate')
+        ->path('lazy-campaigns-gate')
+        ->plugin(
+            FilamentLinksPlugin::make()
+                ->campaigns(static function () use (&$enabled): bool {
+                    return $enabled;
+                }),
+        );
+
+    Filament::registerPanel($panel);
+    Filament::setCurrentPanel($panel);
+
+    expect(CampaignResource::shouldRegisterNavigation())->toBeFalse()
+        ->and(CampaignResource::canAccess())->toBeFalse();
+
+    $enabled = true;
+
+    expect(CampaignResource::shouldRegisterNavigation())->toBeTrue()
+        ->and(CampaignResource::canAccess())->toBeTrue();
 });
