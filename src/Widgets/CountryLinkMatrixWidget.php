@@ -7,6 +7,7 @@ namespace Linkxtr\FilamentLinks\Widgets;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Tenancy\PanelTenantResolver;
 use Linkxtr\Links\DTOs\CountryLinkMatrixRow;
 use Linkxtr\Links\Facades\Links;
@@ -27,9 +28,15 @@ final class CountryLinkMatrixWidget extends TableWidget
                     tenantId: PanelTenantResolver::resolveTenantId(),
                 );
 
+                $excludeBioPageLinks = FilamentLinksPlugin::find()?->isExcludeBioPageLinksEnabled() ?? false;
+
                 $mapped = [];
                 foreach ($rows as $row) {
                     /** @var CountryLinkMatrixRow $row */
+                    if ($excludeBioPageLinks && str_starts_with($row->slug, 'bp-')) {
+                        continue;
+                    }
+
                     $key = "{$row->countryCode}:{$row->linkId}";
                     $mapped[$key] = [
                         'country_code' => $row->countryCode,

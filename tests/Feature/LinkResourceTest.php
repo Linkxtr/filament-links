@@ -416,3 +416,76 @@ it('resolves navigation group and tenant scoping from plugin configuration', fun
     ]);
     expect($created->tenant_id)->toBe((string) $tenant->id);
 });
+
+it('respects lazy qrCode, campaigns, pixels, and excludeBioPageLinks toggles across resource, form, table, and edit page', function (): void {
+    $qrEnabled = false;
+    $campaignsEnabled = false;
+    $pixelsEnabled = false;
+    $excludeBioPageLinks = true;
+
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $plugin = FilamentLinksPlugin::get();
+    $plugin
+        ->qrCode(static function () use (&$qrEnabled): bool {
+            return $qrEnabled;
+        })
+        ->campaigns(static function () use (&$campaignsEnabled): bool {
+            return $campaignsEnabled;
+        })
+        ->pixels(static function () use (&$pixelsEnabled): bool {
+            return $pixelsEnabled;
+        })
+        ->excludeBioPageLinks(static function () use (&$excludeBioPageLinks): bool {
+            return $excludeBioPageLinks;
+        });
+
+    try {
+        $normal = Link::factory()->create(['slug' => 'normal-link']);
+        $bioPage = Link::factory()->create(['slug' => 'bp-creator-link']);
+
+        expect(LinkResource::getEloquentQuery()->pluck('slug')->all())->toBe(['normal-link']);
+
+        $hiddenTable = livewire(ListLinks::class)
+            ->assertSuccessful()
+            ->assertCanSeeTableRecords([$normal])
+            ->assertCanNotSeeTableRecords([$bioPage])
+            ->assertTableColumnHidden('qr')
+            ->assertTableColumnHidden('campaign.name')
+            ->assertActionHidden(TestAction::make('buildQrCode')->table($normal));
+
+        expect($hiddenTable->instance()->getTable()->getFilter('campaign'))->toBeNull();
+
+        livewire(CreateLink::class)
+            ->assertFormFieldHidden('campaign_id')
+            ->assertFormFieldHidden('pixels');
+
+        livewire(EditLink::class, ['record' => $normal->getRouteKey()])
+            ->assertFormFieldHidden('campaign_id')
+            ->assertFormFieldHidden('pixels')
+            ->assertActionHidden('buildQrCode');
+
+        $qrEnabled = true;
+        $campaignsEnabled = true;
+        $pixelsEnabled = true;
+        $excludeBioPageLinks = false;
+
+        expect(LinkResource::getEloquentQuery()->pluck('slug')->all())
+            ->toEqualCanonicalizing(['normal-link', 'bp-creator-link']);
+
+        $visibleTable = livewire(ListLinks::class)
+            ->assertSuccessful()
+            ->assertCanSeeTableRecords([$normal, $bioPage])
+            ->assertTableColumnVisible('qr')
+            ->assertTableColumnVisible('campaign.name')
+            ->assertActionVisible(TestAction::make('buildQrCode')->table($normal));
+
+        expect($visibleTable->instance()->getTable()->getFilter('campaign'))->not->toBeNull();
+
+        livewire(EditLink::class, ['record' => $normal->getRouteKey()])
+            ->assertFormFieldVisible('campaign_id')
+            ->assertFormFieldVisible('pixels')
+            ->assertActionVisible('buildQrCode');
+    } finally {
+        $plugin->qrCode()->campaigns()->pixels()->excludeBioPageLinks();
+    }
+});

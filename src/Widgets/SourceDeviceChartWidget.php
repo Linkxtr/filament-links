@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Linkxtr\FilamentLinks\Widgets;
 
 use Filament\Widgets\ChartWidget;
+use Illuminate\Database\Eloquent\Builder;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Tenancy\PanelTenantResolver;
 use Linkxtr\Links\Models\LinkClick;
 
@@ -63,7 +65,7 @@ final class SourceDeviceChartWidget extends ChartWidget
      */
     private function aggregateByDevice(?string $tenantId): array
     {
-        $clicks = LinkClick::applyTenantFilter(LinkClick::query(), $tenantId)
+        $clicks = $this->clicksQuery($tenantId)
             ->get(['device_type']);
 
         /** @var array<string, int> $counts */
@@ -84,7 +86,7 @@ final class SourceDeviceChartWidget extends ChartWidget
      */
     private function aggregateByUtmSource(?string $tenantId): array
     {
-        $clicks = LinkClick::applyTenantFilter(LinkClick::query(), $tenantId)
+        $clicks = $this->clicksQuery($tenantId)
             ->with('link:id,utm_params')
             ->get(['link_id']);
 
@@ -101,5 +103,19 @@ final class SourceDeviceChartWidget extends ChartWidget
         arsort($counts);
 
         return $counts;
+    }
+
+    /**
+     * @return Builder<LinkClick>
+     */
+    private function clicksQuery(?string $tenantId): Builder
+    {
+        $query = LinkClick::applyTenantFilter(LinkClick::query(), $tenantId);
+
+        if (FilamentLinksPlugin::find()?->isExcludeBioPageLinksEnabled() ?? false) {
+            $query->whereHas('link', static fn (Builder $linkQuery): Builder => $linkQuery->where('slug', 'not like', 'bp-%'));
+        }
+
+        return $query;
     }
 }

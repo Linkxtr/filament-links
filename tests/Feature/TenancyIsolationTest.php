@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Panel;
+use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Support\Facades\Route;
 use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Resources\CampaignResource;
@@ -306,8 +307,10 @@ it('isolates campaign and pixel select options in CreateLink, EditLink, and List
 
     $listLinks = livewire(ListLinks::class);
 
-    /** @var Select $campaignFilterField */
-    $campaignFilterField = $listLinks->instance()->getTable()->getFiltersForm()->getFlatFields()['campaign.value'];
+    $table = $listLinks->instance()->getTable();
+    /** @var SelectFilter $campaignFilter */
+    $campaignFilter = $table->getFilter('campaign', withHidden: true);
+    $campaignFilterField = $campaignFilter->getFormField()->container($table->getFiltersForm());
 
     expect($campaignFilterField->getOptions())
         ->toHaveKey($campaignA->id)

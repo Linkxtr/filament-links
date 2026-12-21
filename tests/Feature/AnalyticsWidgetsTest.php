@@ -376,3 +376,65 @@ it('scopes analytics widgets when tenantAware is enabled', function (): void {
     expect($stats[0]->getValue())->toBe('1')
         ->and($stats[3]->getValue())->toBe('1');
 });
+
+it('excludes bio-page links and respects lazy qrCode and campaigns toggles in analytics widgets', function (): void {
+    $panel = Panel::make()
+        ->id('analytics-exclude-bp')
+        ->path('analytics-exclude-bp')
+        ->plugin(
+            FilamentLinksPlugin::make()
+                ->excludeBioPageLinks(static fn (): bool => true)
+                ->qrCode(static fn (): bool => false)
+                ->campaigns(static fn (): bool => false),
+        );
+
+    Filament::registerPanel($panel);
+    Filament::setCurrentPanel($panel);
+
+    $normal = Link::factory()->create([
+        'slug' => 'regular-hit',
+        'status' => LinkStatus::Active,
+        'clicks_count' => 1,
+        'utm_params' => ['utm_source' => 'newsletter'],
+    ]);
+    $bioPage = Link::factory()->create([
+        'slug' => 'bp-hidden-hit',
+        'status' => LinkStatus::Active,
+        'clicks_count' => 5,
+        'utm_params' => ['utm_source' => 'bio-page'],
+    ]);
+
+    LinkClick::factory()->create([
+        'link_id' => $normal->id,
+        'country_code' => 'EG',
+        'device_type' => DeviceType::Desktop,
+        'ip_hash' => str_repeat('a', 64),
+    ]);
+    LinkClick::factory()->create([
+        'link_id' => $bioPage->id,
+        'country_code' => 'US',
+        'device_type' => DeviceType::Mobile,
+        'ip_hash' => str_repeat('b', 64),
+    ]);
+
+    $overview = livewire(ClicksOverviewStatsWidget::class);
+    /** @var list<Stat> $stats */
+    $stats = Closure::bind(fn (): array => $this->getStats(), $overview->instance(), ClicksOverviewStatsWidget::class)();
+    expect($stats[0]->getValue())->toBe('1')
+        ->and($stats[3]->getValue())->toBe('1');
+
+    $deviceWidget = livewire(SourceDeviceChartWidget::class);
+    $deviceData = Closure::bind(fn (): array => $this->getData(), $deviceWidget->instance(), SourceDeviceChartWidget::class)();
+    expect($deviceData['labels'])->toBe(['Desktop']);
+
+    $matrixWidget = livewire(CountryLinkMatrixWidget::class);
+    $matrixRecords = $matrixWidget->instance()->getTable()->getRecords();
+    expect($matrixRecords)->toHaveCount(1)
+        ->and($matrixRecords->has("EG:{$normal->id}"))->toBeTrue();
+
+    livewire(LinkPerformanceTableWidget::class)
+        ->assertCanSeeTableRecords([$normal])
+        ->assertCanNotSeeTableRecords([$bioPage])
+        ->assertTableColumnHidden('campaign.name')
+        ->assertActionHidden(TestAction::make('buildQrCode')->table($normal));
+});

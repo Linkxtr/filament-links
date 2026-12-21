@@ -27,7 +27,11 @@ it('implements filament plugin contract with fluent toggles and defaults', funct
         ->and($plugin->getId())->toBe('filament-links')
         ->and($plugin->hasLinks())->toBeTrue()
         ->and($plugin->hasCampaigns())->toBeTrue()
+        ->and($plugin->isCampaignsEnabled())->toBeTrue()
         ->and($plugin->hasPixels())->toBeTrue()
+        ->and($plugin->isPixelsEnabled())->toBeTrue()
+        ->and($plugin->isQrCodeEnabled())->toBeTrue()
+        ->and($plugin->isExcludeBioPageLinksEnabled())->toBeFalse()
         ->and($plugin->hasAnalytics())->toBeTrue()
         ->and($plugin->getNavigationGroup())->toBeNull()
         ->and($plugin->isTenantAware())->toBeTrue()
@@ -40,6 +44,8 @@ it('implements filament plugin contract with fluent toggles and defaults', funct
         ->links(false)
         ->campaigns(false)
         ->pixels(false)
+        ->qrCode(false)
+        ->excludeBioPageLinks(true)
         ->analytics(false)
         ->navigationGroup('Marketing')
         ->tenantAware(false)
@@ -48,7 +54,11 @@ it('implements filament plugin contract with fluent toggles and defaults', funct
     expect($fluent)->toBe($plugin)
         ->and($plugin->hasLinks())->toBeFalse()
         ->and($plugin->hasCampaigns())->toBeFalse()
+        ->and($plugin->isCampaignsEnabled())->toBeFalse()
         ->and($plugin->hasPixels())->toBeFalse()
+        ->and($plugin->isPixelsEnabled())->toBeFalse()
+        ->and($plugin->isQrCodeEnabled())->toBeFalse()
+        ->and($plugin->isExcludeBioPageLinksEnabled())->toBeTrue()
         ->and($plugin->hasAnalytics())->toBeFalse()
         ->and($plugin->getNavigationGroup())->toBe('Marketing')
         ->and($plugin->isTenantAware())->toBeFalse()
@@ -58,6 +68,8 @@ it('implements filament plugin contract with fluent toggles and defaults', funct
         ->links()
         ->campaigns()
         ->pixels()
+        ->qrCode()
+        ->excludeBioPageLinks()
         ->analytics()
         ->navigationGroup()
         ->tenantAware()
@@ -65,7 +77,11 @@ it('implements filament plugin contract with fluent toggles and defaults', funct
 
     expect($plugin->hasLinks())->toBeTrue()
         ->and($plugin->hasCampaigns())->toBeTrue()
+        ->and($plugin->isCampaignsEnabled())->toBeTrue()
         ->and($plugin->hasPixels())->toBeTrue()
+        ->and($plugin->isPixelsEnabled())->toBeTrue()
+        ->and($plugin->isQrCodeEnabled())->toBeTrue()
+        ->and($plugin->isExcludeBioPageLinksEnabled())->toBeFalse()
         ->and($plugin->hasAnalytics())->toBeTrue()
         ->and($plugin->getNavigationGroup())->toBeNull()
         ->and($plugin->isTenantAware())->toBeTrue()
@@ -121,6 +137,68 @@ it('registers enabled resources and analytics widgets on panel', function (): vo
         CampaignResource::class,
         PixelResource::class,
     ]);
+});
+
+it('registers lazy closure resources without invoking closures at register or boot time', function (): void {
+    $calls = 0;
+    $campaignsEnabled = false;
+    $pixelsEnabled = false;
+    $qrEnabled = false;
+    $excludeBioPageLinks = true;
+
+    $plugin = FilamentLinksPlugin::make()
+        ->campaigns(static function () use (&$calls, &$campaignsEnabled): bool {
+            ++$calls;
+
+            return $campaignsEnabled;
+        })
+        ->pixels(static function () use (&$calls, &$pixelsEnabled): bool {
+            ++$calls;
+
+            return $pixelsEnabled;
+        })
+        ->qrCode(static function () use (&$calls, &$qrEnabled): bool {
+            ++$calls;
+
+            return $qrEnabled;
+        })
+        ->excludeBioPageLinks(static function () use (&$calls, &$excludeBioPageLinks): bool {
+            ++$calls;
+
+            return $excludeBioPageLinks;
+        });
+
+    $panel = Panel::make()
+        ->id('lazy-links-panel')
+        ->path('lazy-links-panel')
+        ->plugin($plugin);
+
+    $plugin->boot($panel);
+
+    expect($calls)->toBe(0)
+        ->and($panel->getResources())->toBe([
+            LinkResource::class,
+            CampaignResource::class,
+            PixelResource::class,
+        ])
+        ->and($plugin->hasCampaigns())->toBeFalse()
+        ->and($plugin->isCampaignsEnabled())->toBeFalse()
+        ->and($plugin->hasPixels())->toBeFalse()
+        ->and($plugin->isPixelsEnabled())->toBeFalse()
+        ->and($plugin->isQrCodeEnabled())->toBeFalse()
+        ->and($plugin->isExcludeBioPageLinksEnabled())->toBeTrue()
+        ->and($calls)->toBe(6);
+
+    $campaignsEnabled = true;
+    $pixelsEnabled = true;
+    $qrEnabled = true;
+    $excludeBioPageLinks = false;
+
+    expect($plugin->isCampaignsEnabled())->toBeTrue()
+        ->and($plugin->isPixelsEnabled())->toBeTrue()
+        ->and($plugin->isQrCodeEnabled())->toBeTrue()
+        ->and($plugin->isExcludeBioPageLinksEnabled())->toBeFalse()
+        ->and($calls)->toBe(10);
 });
 
 it('returns null from find() when plugin is not registered or panel is null', function (): void {

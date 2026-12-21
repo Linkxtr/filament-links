@@ -3,13 +3,16 @@
 declare(strict_types=1);
 
 use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Panel;
 use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Resources\PixelResource;
 use Linkxtr\FilamentLinks\Resources\PixelResource\Pages\CreatePixel;
 use Linkxtr\FilamentLinks\Resources\PixelResource\Pages\EditPixel;
@@ -182,4 +185,29 @@ it('edits and deletes pixels through Filament resource pages', function (): void
     livewire(ListPixels::class)
         ->callAction(TestAction::make('delete')->table($second));
     expect(LinkPixel::query()->find($second->id))->toBeNull();
+});
+
+it('gates navigation and access lazily using pixels plugin closure', function (): void {
+    $enabled = false;
+
+    $panel = Panel::make()
+        ->id('lazy-pixels-gate')
+        ->path('lazy-pixels-gate')
+        ->plugin(
+            FilamentLinksPlugin::make()
+                ->pixels(static function () use (&$enabled): bool {
+                    return $enabled;
+                }),
+        );
+
+    Filament::registerPanel($panel);
+    Filament::setCurrentPanel($panel);
+
+    expect(PixelResource::shouldRegisterNavigation())->toBeFalse()
+        ->and(PixelResource::canAccess())->toBeFalse();
+
+    $enabled = true;
+
+    expect(PixelResource::shouldRegisterNavigation())->toBeTrue()
+        ->and(PixelResource::canAccess())->toBeTrue();
 });

@@ -17,6 +17,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Js;
 use Linkxtr\FilamentLinks\Actions\BuildQrCodeAction;
+use Linkxtr\FilamentLinks\FilamentLinksPlugin;
 use Linkxtr\FilamentLinks\Qr\LinkQrUrlBuilder;
 use Linkxtr\FilamentLinks\Tenancy\PanelTenantResolver;
 use Linkxtr\FilamentQrCode\Tables\Columns\QrCodeColumn;
@@ -42,7 +43,8 @@ final class LinksTable
                             $query,
                             PanelTenantResolver::resolveTenantId(),
                         ),
-                    ),
+                    )
+                    ->visible(static fn (): bool => FilamentLinksPlugin::find()?->isCampaignsEnabled() ?? true),
             ])
             ->recordActions(self::recordActions())
             ->toolbarActions([
@@ -69,7 +71,8 @@ final class LinksTable
                 ->downloadFilename(static fn (Link $record): string => pathinfo(
                     LinkQrUrlBuilder::buildFilename($record->slug, 'svg'),
                     PATHINFO_FILENAME,
-                )),
+                ))
+                ->visible(static fn (): bool => FilamentLinksPlugin::find()?->isQrCodeEnabled() ?? true),
             TextColumn::make('slug')
                 ->label('Short URL')
                 ->state(static fn (Link $record): string => Links::shortUrl($record->slug))
@@ -86,7 +89,8 @@ final class LinksTable
                 ->label('Campaign')
                 ->badge()
                 ->placeholder('Direct')
-                ->sortable(),
+                ->sortable()
+                ->visible(static fn (): bool => FilamentLinksPlugin::find()?->isCampaignsEnabled() ?? true),
             TextColumn::make('status')
                 ->badge()
                 ->formatStateUsing(static fn (LinkStatus $state): string => $state->label())
@@ -119,7 +123,8 @@ final class LinksTable
     private static function recordActions(): array
     {
         return [
-            BuildQrCodeAction::make(),
+            BuildQrCodeAction::make()
+                ->visible(static fn (): bool => FilamentLinksPlugin::find()?->isQrCodeEnabled() ?? true),
             Action::make('copyShortLink')
                 ->label('Copy')
                 ->icon('heroicon-o-clipboard-document')
